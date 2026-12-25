@@ -1,0 +1,97 @@
+.gitignore
+  s_acabe77b3cc0b6::t_444ad813f7bdf5 1-4
+ADiagnostics.cpp
+  s_acabe77b3cc0b6::t_86baf66bb54966 1-119
+ADiagnostics.h
+  s_acabe77b3cc0b6::t_1210bbf5c57b92 1-21
+AEnergySelfTest.cpp
+  s_acabe77b3cc0b6::t_1f90a24100fda8 1-163
+AEnergySelfTest.h
+  s_acabe77b3cc0b6::t_939e5492de41d0 1-11
+AParseJSON.cpp
+  s_acabe77b3cc0b6::t_d3f96eee58a6e5 1-90
+AParseJSON.h
+  s_acabe77b3cc0b6::t_d37e45efedc5fc 1-14
+AWiFi.cpp
+  s_acabe77b3cc0b6::t_f5cda6bb9790f8 1-106
+AWiFi.h
+  s_acabe77b3cc0b6::t_5ff45dd8f0a469 1-25
+Esp32-Enegrgy-Collector.ino
+  s_acabe77b3cc0b6::t_1030593911575e 1-204
+README-scripts.md
+  s_acabe77b3cc0b6::t_28b9838de378a1 1-168
+README.md
+  s_acabe77b3cc0b6::t_a0401b85e1098f 1-137
+build.ps1
+  s_acabe77b3cc0b6::t_fbc40ec72fa2fa 1-3
+scripts/build.ps1
+  s_acabe77b3cc0b6::t_1c341b619657d3 1-7
+scripts/common.ps1
+  s_acabe77b3cc0b6::t_47abb7a228460d 1-25
+scripts/device-info.ps1
+  s_acabe77b3cc0b6::t_d9433e804998b8 1-3
+scripts/erase-flash.ps1
+  s_acabe77b3cc0b6::t_1a30dc389a6650 1-4
+scripts/erase-nvs.ps1
+  s_acabe77b3cc0b6::t_c791c01b6e2894 1-11
+scripts/flash-ota.ps1
+  s_acabe77b3cc0b6::t_97edd39a675cbc 1-9
+scripts/flash-usb.ps1
+  s_acabe77b3cc0b6::t_4a281b6d5a7c0d 1-9
+scripts/libraries.ps1
+  s_acabe77b3cc0b6::t_ce0f4677681c5d 1-5
+scripts/monitor.ps1
+  s_acabe77b3cc0b6::t_7d5afda0916d49 1-3
+.github/workflows/build.yml
+  s_acabe77b3cc0b6::t_9ce20da80f39ca 1-56
+AAtorch.cpp
+  s_acabe77b3cc0b6::t_ebe6dfeb6da2ae 1-38
+AAtorch.h
+  s_acabe77b3cc0b6::t_f8327ef0f9d5f7 1-24
+ABasicOTA.h
+  s_acabe77b3cc0b6::t_588f7e0965705a 1-80
+ABleCollector.cpp
+  s_acabe77b3cc0b6::t_8c794b80bf2890 1-769
+ABleCollector.h
+  s_acabe77b3cc0b6::t_212998a1ba6c71 1-68
+ADeviceConfig.cpp
+  s_acabe77b3cc0b6::t_7961452bfe8514 1-125
+ADeviceConfig.h
+  s_acabe77b3cc0b6::t_51949fc259f2e9 1-29
+ADeviceConfigDefault.h
+  s_acabe77b3cc0b6::t_345762e1c0c7a2 1-14
+AEnergyDevice.cpp
+  s_acabe77b3cc0b6::t_9c903e3f9089ed 1-99
+AEnergyDevice.h
+  s_acabe77b3cc0b6::t_85bfa96ed74508 1-68
+AEventLog.cpp
+  s_acabe77b3cc0b6::t_c72baae75c42bf 1-214
+AEventLog.h
+  s_acabe77b3cc0b6::t_3d27b4a9b5e244 1-27
+AFirebase.h
+  s_acabe77b3cc0b6::t_e37429ed3cad3f 1-431
+AJkBms.cpp
+  s_acabe77b3cc0b6::t_d279f6f4a47f66 1-135
+AJkBms.h
+  s_acabe77b3cc0b6::t_7cbda26ab3451f 1-48
+ANTPTime.cpp
+  s_acabe77b3cc0b6::t_3fcfc91c239ce8 1-62
+ANTPTime.h
+  s_acabe77b3cc0b6::t_576b9b4fd2dd60 1-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0f6fae0fb0fa14b3786c1f1958d4726563a03a0b",
+  "prompts": {},
+  "sessions": {
+    "s_acabe77b3cc0b6": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "327f90c6-acef-4399-afaf-c64b002224e4",
+        "model": "headless"
+      },
+      "human_author": "ABA JavaScript <abajavascript@gmail.com>"
+    }
+  }
+}
