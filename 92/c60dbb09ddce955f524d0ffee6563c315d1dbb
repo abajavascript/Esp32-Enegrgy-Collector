@@ -1,0 +1,36 @@
+Esp32-Enegrgy-Collector.ino
+  s_7dc8e0f8c21d47::t_a6ad4fdea67347 9,14,28,120,139-144,183-215,245-246
+ABleCollector.h
+  s_7dc8e0f8c21d47::t_a6ad4fdea67347 30,54-58
+AEventLog.cpp
+  s_7dc8e0f8c21d47::t_a6ad4fdea67347 22-24,59,155-166,211
+ABleCollector.cpp
+  s_7dc8e0f8c21d47::t_fa67e9c9646c61 544
+  s_7dc8e0f8c21d47::t_a6ad4fdea67347 17-23,38-42,91-93,143-150,162,185-192,214,253-256,265-266,282-297,327-349,353,365,380-381,535,540-543,545-550,552-570,572,574,578-596,604-607,681,711-744,748-753,799-800,802-808,820,868-875
+  s_7dc8e0f8c21d47::t_dcd781c8974762 24
+  s_7dc8e0f8c21d47::t_7ea2f12e2e478d 551
+  s_7dc8e0f8c21d47::t_7c7ca8241ee68a 575
+AFirebase.h
+  s_7dc8e0f8c21d47::t_a6ad4fdea67347 113-115,188
+README.md
+  s_7dc8e0f8c21d47::t_a6ad4fdea67347 23,36,39-40,51-64
+  s_7dc8e0f8c21d47::t_7720db092c2f56 24
+AEventLog.h
+  s_7dc8e0f8c21d47::t_a6ad4fdea67347 15-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "92c60dbb09ddce955f524d0ffee6563c315d1dbb",
+  "prompts": {},
+  "sessions": {
+    "s_7dc8e0f8c21d47": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "1b89b68f-1e2d-4e97-bc00-c97aa66ac97e",
+        "model": "auto-smart"
+      },
+      "human_author": "ABA JavaScript <abajavascript@gmail.com>"
+    }
+  }
+}
