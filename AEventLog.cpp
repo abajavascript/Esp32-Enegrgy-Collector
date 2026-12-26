@@ -19,6 +19,9 @@ static const uint8_t EVENT_VERSION = 1;
 
 static const uint8_t EVT_HAS_TIME = 0x01;
 static const uint8_t EVT_PENDING_UPLOAD = 0x02;
+static const uint8_t EVT_OLD_BOOT = 0x04; //loaded from NVS: its millis() belong to an earlier start
+
+static const uint32_t EVENT_CLOCK_WAIT = 600000; //ms after start to hold events until the clock is set
 
 struct EnergyEvent {
   uint32_t stamp; //local time, or millis() when the clock is not set
@@ -53,6 +56,7 @@ static const char *srcName(uint8_t src) {
     case EVT_LOST: return "lost";
     case EVT_RESTORED: return "restored";
     case EVT_LIVE: return "live";
+    case EVT_RECOVER: return "recover";
     default: return "";
   }
 }
@@ -148,6 +152,18 @@ static void eventLogUploadOne() {
   if (slot < 0 || !fbReady()) return;
   EnergyEvent &ev = ramLog[slot];
 
+  //The boot event is older than the clock. Give it the real time as soon as that is known.
+  if (!(ev.flags & (EVT_HAS_TIME | EVT_OLD_BOOT))) {
+    time_t taken = getLocalTimeAt(ev.stamp);
+    if (taken) {
+      ev.stamp = (uint32_t)taken;
+      ev.flags |= EVT_HAS_TIME;
+      nvsDirty = true;
+    } else if (millis() < EVENT_CLOCK_WAIT) {
+      return;
+    }
+  }
+
   FirebaseJson json;
   json.set("src", String(srcName(ev.src)));
   if (ev.device[0]) json.set("dev", String(ev.device));
@@ -192,6 +208,7 @@ void eventLogBegin() {
 
   for (uint8_t i = 0; i < blob.count; i++) {
     ramLog[i] = blob.items[i];
+    ramLog[i].flags |= EVT_OLD_BOOT;
     nextSeq = (uint16_t)(blob.items[i].seq + 1);
   }
   ramCount = blob.count;

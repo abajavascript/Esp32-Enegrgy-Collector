@@ -12,7 +12,8 @@ enum AEventSrc : uint8_t {
   EVT_FOUND,
   EVT_LOST,
   EVT_RESTORED,
-  EVT_LIVE
+  EVT_LIVE,
+  EVT_RECOVER
 };
 
 void eventLogBegin();

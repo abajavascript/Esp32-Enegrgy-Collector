@@ -20,6 +20,8 @@ Other Atorch meters (for example DC) have another field layout. Their frames are
 - **Search.** At start, once an hour and on the `rescan` command. Also when no device is known, or when a known one did not answer 3 times in a row. The Bluetooth name does not matter: a candidate is any device that advertises service `0xFFE0`.
 - **Type.** After connecting, the device waits 3 seconds for an Atorch frame (`FF 55`). If there is none, it sends the JK request for device information and waits for a JK frame (`55 AA EB 90`). A device that answers neither is left alone until the next search.
 - **Reading.** Connect, read, disconnect, one device after another. Between the readings the BMS is free for the phone. While the phone is connected to the BMS, the BMS cannot be read; it is tried again in the next cycle.
+- **Silent devices.** If a device did not answer last time, a 4 second search runs before the next readings. A lost device is connected to only when a search has seen it since the previous cycle.
+- **Recovery.** When a device with a signal of -85 dBm or better is visible but refuses to connect in 2 cycles in a row, and no other device can be read either, Bluetooth is restarted, at most once an hour. The same happens when the search itself does not start. If that does not help, the board restarts, at most once in 6 hours and only when no readings wait for the upload. If the restart of Bluetooth itself hangs for 30 seconds, the board restarts at once. Each step is in the journal as `recover`.
 - **Live mode.** The connections stay open until the time is over. Up to 3 devices at once, the others are skipped until the end.
 - **Without internet** up to 24 readings wait in RAM with their own time. After that the oldest are lost. A restart clears them.
 - **Safety.** Only the two JK read requests `0x96` and `0x97` are ever sent. Passcodes in the JK device information frame are not read. Nothing is written to a device recognized as Atorch.
@@ -31,11 +33,11 @@ Other Atorch meters (for example DC) have another field layout. Their frames are
 | Path | Content |
 | --- | --- |
 | `/sensorsList/{esp}` | `mac`, `ip`, `diagnostics` |
-| `/sensors/{esp}/last` | `time`, `devices` (found), `online` (answered last time) |
+| `/sensors/{esp}/last` | `time`, `devices` (found), `online` (answered last time), `freeHeap`, `minFreeHeap`, `maxAllocHeap` in bytes |
 | `/sensors/{esp}/start/time`, `/uptime/{esp}/...` | start and working time |
 | `/sensors/{esp}/config` | configuration, see below |
-| `/sensors/{esp}/scan` | last search: all devices in range with `name`, `rssi`, `ffe0` |
-| `/sensors/{esp}/events/...` | journal: `boot`, `config`, `scan`, `found`, `lost`, `restored`, `live` |
+| `/sensors/{esp}/scan` | last search: all devices in range with `name`, `rssi`, `ffe0`, `conn` (accepts connections) |
+| `/sensors/{esp}/events/...` | journal: `boot`, `config`, `scan`, `found`, `lost`, `restored`, `live`, `recover` |
 | `/sensors/{esp}/devices/{ble}/info` | `type`, `name`, `mac`, `model`, `hw`, `sw` |
 | `/sensors/{esp}/devices/{ble}/last` | last reading with `time` and `rssi` |
 | `/energy/{esp}/{ble}/yyyy/mm/dd/hh/nn/ss` | history, one JSON for one reading |
@@ -45,6 +47,20 @@ Time is local (Kyiv). `time` in `devices/{ble}/last` includes seconds, `time` in
 The database rules must allow the user from `secret.h` to write to `/energy`.
 
 Realtime Database limits the stored volume and the traffic, not the number of records, so all parameters are written.
+
+### Reasons in `lost` events
+
+The note of a `lost` event tells how the last attempt ended. `rc` is a NimBLE error code, the time is counted from the start of the attempt.
+
+| Note | Meaning |
+| --- | --- |
+| `connect timeout 6000ms` | neither a connection nor an error was reported |
+| `connect rc=13 5003ms` | connecting failed, 13 is the normal timeout |
+| `connect dropped` | the link broke right after connecting |
+| `service`, `characteristic`, `subscribe` | connected, but `0xFFE1` could not be used |
+| `no data`, `live no data` | connected, but no valid frame arrived; `rx` is the number of bytes received |
+| `link lost` | the link broke while waiting for data |
+| `not visible` | the device was not seen by the search, no connection was tried |
 
 ### Reading of a JK BMS
 

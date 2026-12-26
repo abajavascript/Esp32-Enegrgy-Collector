@@ -27,6 +27,7 @@ struct ABleScanResult {
   char name[32];
   int8_t rssi;
   bool service; //advertises 0xFFE0
+  bool connectable;
 };
 
 struct ABleNotice {
@@ -49,6 +50,11 @@ bool bleLiveActive();
 
 //Closes the connections and holds the task, for example during OTA. Waits up to 8 seconds.
 void blePause(bool paused);
+
+//The Bluetooth restart does not come back: only a restart of the board helps
+bool bleStackHung();
+//Restarting Bluetooth did not bring the connections back
+bool bleBoardRestartWanted();
 
 uint32_t blePollCount(); //grows after every finished poll cycle
 uint32_t bleScanCount(); //grows after every finished scan

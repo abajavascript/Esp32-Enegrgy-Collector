@@ -14,6 +14,14 @@
 #define BLE_QUEUE_SIZE 24             //readings kept while Firebase is not available
 #define BLE_NOTICE_SIZE 16
 #define BLE_TASK_STACK 8192
+#define BLE_QUICK_SCAN 4              //seconds, search for silent devices before a poll cycle
+#define BLE_RECOVER_AFTER 2           //poll cycles in a row without a connection to a visible device
+#define BLE_RECOVER_RSSI -85          //dBm, a weaker device may fail to connect because of the distance
+#define BLE_RECOVER_INTERVAL 3600000  //ms between restarts of Bluetooth
+#define BLE_HANG_TIMEOUT 30000        //ms, a restart of Bluetooth takes about a second
+
+//Uncomment to restart Bluetooth 20 times at start and print the free heap to Serial
+//#define BLE_RESTART_TEST
 
 static const NimBLEUUID SERVICE_UUID((uint16_t)0xFFE0);
 static const NimBLEUUID CHARACTERISTIC_UUID((uint16_t)0xFFE1);
@@ -27,6 +35,11 @@ struct ABleDevice {
   uint8_t addressType;
   uint8_t misses;
   uint8_t cellCount;
+  bool seen;            //connectable in a scan since the last poll cycle
+  int8_t seenRssi;
+  bool connectFailed;   //the last attempt ended before the link was up
+  uint8_t connectFails; //poll cycles in a row
+  char failure[40];     //why the last attempt failed
   AJkLayout layout;
   uint64_t address;
   ABleDeviceInfo info;
@@ -75,6 +88,9 @@ static volatile uint32_t pollTicket = 0, pollTicketDone = 0, pollCount = 0;
 static volatile bool liveRequested = false;
 static volatile uint32_t liveStep = 5000, liveDuration = 60000; //ms
 static volatile uint32_t liveGeneration = 0;
+static volatile bool stackRestarting = false, boardRestartWanted = false;
+static volatile uint32_t stackRestartAt = 0;
+static volatile bool quickScan = false; //the running scan only looks for known devices
 
 struct Guard {
   Guard() { xSemaphoreTake(lock, portMAX_DELAY); }
@@ -124,6 +140,14 @@ static void markSuccess(ABleDevice &device) {
   if (wasLost) addNotice(EVT_RESTORED, device.info.id, device.info.name);
 }
 
+static void setFailure(ABleDevice &device, const char *format, ...) {
+  va_list args;
+  va_start(args, format);
+  vsnprintf(device.failure, sizeof(device.failure), format, args);
+  va_end(args);
+  Serial.printf("[%lu] BLE: %s %s\n", millis(), device.info.id, device.failure);
+}
+
 //Returns true when a new scan is worth doing
 static bool markMiss(ABleDevice &device) {
   bool nowLost = false, rescan;
@@ -135,7 +159,7 @@ static bool markMiss(ABleDevice &device) {
     //A device that was never identified was not found yet, so it cannot be lost
     if (device.misses >= BLE_LOST_AFTER && !device.lost && device.info.type != ENERGY_UNKNOWN) nowLost = device.lost = true;
   }
-  if (nowLost) addNotice(EVT_LOST, device.info.id, device.info.name);
+  if (nowLost) addNotice(EVT_LOST, device.info.id, device.failure);
   return rescan;
 }
 
@@ -158,6 +182,14 @@ class ScanCallbacks : public NimBLEAdvertisedDeviceCallbacks {
     uint64_t address = (uint64_t)found->getAddress();
     bool service = found->isAdvertisingService(SERVICE_UUID);
     Guard guard;
+    if (quickScan) { //the result of the last full scan stays as it is
+      for (auto &device : devices) {
+        if (!device.used || device.address != address || !found->isConnectable()) continue;
+        device.seen = true;
+        device.seenRssi = (int8_t)found->getRSSI();
+      }
+      return;
+    }
     int slot = 0;
     while (slot < scannedCount && scannedAddress[slot] != address) slot++;
     if (slot == scannedCount) {
@@ -179,6 +211,7 @@ class ScanCallbacks : public NimBLEAdvertisedDeviceCallbacks {
     }
     scanned[slot].rssi = (int8_t)found->getRSSI();
     scanned[slot].service = scanned[slot].service || service;
+    scanned[slot].connectable = scanned[slot].connectable || found->isConnectable();
     if (found->haveName()) copyUtf8(scanned[slot].name, sizeof(scanned[slot].name), found->getName().c_str());
   }
 };
@@ -217,6 +250,10 @@ static int mergeScan() {
     }
     known->address = scannedAddress[i];
     known->addressType = scannedType[i];
+    if (result.connectable) {
+      known->seen = true;
+      known->seenRssi = result.rssi;
+    }
     if (result.name[0] && strcmp(known->info.name, result.name)) {
       strlcpy(known->info.name, result.name, sizeof(known->info.name));
       known->infoPending = known->info.type != ENERGY_UNKNOWN;
@@ -225,18 +262,8 @@ static int mergeScan() {
   return added;
 }
 
-//Returns the number of new candidates
-static int runScan() {
-  AEnergyConfig *config = new AEnergyConfig;
-  getEnergyConfig(*config);
-  uint32_t duration = config->scanDuration;
-  delete config;
-
-  uint32_t ticket = scanTicket;
-  {
-    Guard guard;
-    scannedCount = 0;
-  }
+//Blocks until the scan is over or a pause is requested
+static bool scanFor(uint32_t duration) {
   NimBLEScan *scan = NimBLEDevice::getScan();
   scan->setAdvertisedDeviceCallbacks(&scanCallbacks, false);
   scan->setMaxResults(0); //results go to the callback only
@@ -252,6 +279,22 @@ static int runScan() {
   }
   if (scan->isScanning()) scan->stop();
   vTaskDelay(pdMS_TO_TICKS(50)); //the last callbacks
+  return started;
+}
+
+//Returns the number of new candidates
+static int runScan() {
+  AEnergyConfig *config = new AEnergyConfig;
+  getEnergyConfig(*config);
+  uint32_t duration = config->scanDuration;
+  delete config;
+
+  uint32_t ticket = scanTicket;
+  {
+    Guard guard;
+    scannedCount = 0;
+  }
+  bool started = scanFor(duration);
 
   int added = mergeScan();
   Serial.printf("[%lu] BLE: scan %s, %d device(s) in range, %d new candidate(s)\n", millis(), started ? "done" : "failed", scannedCount, added);
@@ -281,9 +324,33 @@ static void closeSession(ASession &session) {
   vTaskDelay(pdMS_TO_TICKS(50));
 }
 
+static NimBLEClient *newClient() {
+  NimBLEClient *client = NimBLEDevice::createClient();
+  client->setConnectTimeout(BLE_CONNECT_TIMEOUT);
+  return client;
+}
+
+//Describes a failed connect() and repairs the client if needed
+static void connectFailure(ASession &session, ABleDevice &device, uint32_t elapsed) {
+  int code = session.client->getLastError();
+  device.connectFailed = true;
+  if (elapsed >= BLE_CONNECT_TIMEOUT * 1000 + 900) { //the library gives no code when nothing answers
+    setFailure(device, "connect timeout %ums", (unsigned)elapsed);
+  } else if (code) {
+    setFailure(device, "connect rc=%d %ums", code, (unsigned)elapsed);
+  } else {
+    //The link broke while connect() was finishing. NimBLE 1.4.3 can then keep the client marked as
+    //connected, and it refuses every later connection. The link is gone, so the client can be replaced.
+    setFailure(device, "connect dropped %ums", (unsigned)elapsed);
+    vTaskDelay(pdMS_TO_TICKS(100)); //the host task may still be leaving the event handler
+    if (!session.client->isConnected() && NimBLEDevice::deleteClient(session.client)) session.client = newClient();
+  }
+}
+
 static bool openSession(ASession &session, int deviceIndex) {
   ABleDevice &device = devices[deviceIndex];
   closeSession(session);
+  device.connectFailed = false;
   session.device = deviceIndex;
   session.fresh = session.infoSeen = session.foreignLogged = false;
   session.rxChunks = session.rxBytes = 0;
@@ -295,7 +362,7 @@ static bool openSession(ASession &session, int deviceIndex) {
   NimBLEAddress address(device.address, device.addressType);
   uint32_t startedAt = millis();
   if (!session.client->connect(address, true)) {
-    Serial.printf("[%lu] BLE: %s did not connect in %lu ms\n", millis(), device.info.id, millis() - startedAt);
+    connectFailure(session, device, millis() - startedAt);
     closeSession(session);
     return false;
   }
@@ -310,7 +377,8 @@ static bool openSession(ASession &session, int deviceIndex) {
   bool ok = characteristic && characteristic->canNotify() &&
             (characteristic->subscribe(true, cb, true) || characteristic->subscribe(true, cb, false));
   if (!ok) {
-    Serial.printf("[%lu] BLE: %s has no usable 0xFFE1\n", millis(), device.info.id);
+    const char *stage = !service ? "service" : !characteristic ? "characteristic" : "subscribe";
+    setFailure(device, "%s rc=%d %ums", stage, session.client->getLastError(), (unsigned)(millis() - startedAt));
     if (!characteristic && session.client->isConnected()) device.unknown = device.info.type == ENERGY_UNKNOWN;
     closeSession(session);
     return false;
@@ -464,17 +532,68 @@ static bool readDevice(int index) {
   }
   bool ok = session.fresh;
   if (ok) publishReading(session);
+  else if (!pauseRequested) setFailure(devices[index], "%s rx=%u %ums", sessionConnected(session) ? "no data" : "link lost", session.rxBytes, (unsigned)(millis() - startedAt));
   closeSession(session);
   return ok;
 }
 
+static bool stackRestarted = false; //no reading since Bluetooth was restarted
+static uint32_t stackRestartedAt = 0;
+
+//Looks for the devices that did not answer last time. Returns false if there are none or the scan failed.
+static bool findSilent(bool &failed) {
+  bool silent = false;
+  for (auto &device : devices) silent = silent || (device.used && device.info.type != ENERGY_UNKNOWN && device.misses);
+  if (!silent) return false;
+  quickScan = true;
+  bool ok = scanFor(BLE_QUICK_SCAN);
+  quickScan = false;
+  failed = !ok;
+  return ok;
+}
+
+//Returns true when Bluetooth has to be restarted. A device that answers proves that connecting works,
+//and one that is not visible or is far away proves nothing.
+static bool checkRecovery(bool anyRead, bool stuck) {
+  if (anyRead) {
+    if (stackRestarted) addNotice(EVT_RECOVER, "", "connections work again");
+    stackRestarted = boardRestartWanted = false;
+    return false;
+  }
+  if (!stuck) {
+    boardRestartWanted = false;
+    return false;
+  }
+  if (stackRestarted) boardRestartWanted = true;
+  return !stackRestarted || millis() - stackRestartedAt >= BLE_RECOVER_INTERVAL;
+}
+
 //Returns true when a scan should follow
-static bool runPoll() {
+static bool runPoll(bool &restartStack) {
   uint32_t ticket = pollTicket;
-  bool rescan = false;
+  bool rescan = false, anyRead = false, stuck = false;
+  bool searched = findSilent(stuck); //a search that does not start is a fault of Bluetooth itself
   for (int i = 0; i < MAX_ENERGY_DEVICES && !pauseRequested; i++) {
     if (!devices[i].used || devices[i].unknown) continue;
-    if (readDevice(i) || pauseRequested) continue;
+    bool seen = devices[i].seen;
+    devices[i].seen = false;
+    if (searched && devices[i].lost && !seen) {
+      //Each attempt would block for seconds and end with a cancelled connection
+      setFailure(devices[i], "not visible");
+      devices[i].connectFails = 0;
+      if (markMiss(devices[i])) rescan = true;
+      continue;
+    }
+    bool ok = readDevice(i);
+    if (pauseRequested) break;
+    if (ok || !devices[i].connectFailed) devices[i].connectFails = 0;
+    else if (devices[i].connectFails < 255) devices[i].connectFails++;
+    if (ok) {
+      anyRead = true;
+      continue;
+    }
+    if (searched && seen && devices[i].info.type != ENERGY_UNKNOWN && devices[i].seenRssi >= BLE_RECOVER_RSSI &&
+        devices[i].connectFails >= BLE_RECOVER_AFTER) stuck = true;
     //Somebody else's device is no reason to search again
     if (markMiss(devices[i]) && !devices[i].unknown) rescan = true;
   }
@@ -482,7 +601,10 @@ static bool runPoll() {
   bleDeviceCounts(count, online);
   Serial.printf("[%lu] BLE: poll done, %d of %d device(s) online, free heap %u, min %u, max block %u, stack left %u\n", millis(), online, count,
                 ESP.getFreeHeap(), ESP.getMinFreeHeap(), ESP.getMaxAllocHeap(), uxTaskGetStackHighWaterMark(NULL));
-  if (!pauseRequested) pollTicketDone = ticket;
+  if (!pauseRequested) {
+    restartStack = checkRecovery(anyRead, stuck);
+    pollTicketDone = ticket;
+  }
   pollCount = pollCount + 1;
   return rescan;
 }
@@ -556,6 +678,7 @@ static void serviceLive() {
     pumpSession(session);
     //After 0x96 the BMS streams on its own. A silent link is asked again, then opened again.
     if (millis() - session.frameAt >= BLE_READ_TIMEOUT) {
+      setFailure(devices[session.device], "live no data");
       markMiss(devices[session.device]);
       closeSession(session);
       session.retryAt = millis() + 1000;
@@ -585,9 +708,49 @@ static void serviceLive() {
   if ((int32_t)(now - liveTickAt) >= 0) liveTickAt = now + liveStep;
 }
 
+/********* Start and restart of Bluetooth **************/
+
+static void startStack() {
+  NimBLEDevice::init("");
+  NimBLEDevice::setPower(ESP_PWR_LVL_P9);
+  for (auto &session : sessions) session.client = newClient();
+}
+
+//Restarts the controller and NimBLE. Known devices and readings stay.
+//Several NimBLE calls here wait without a timeout, so loop() watches the time, see bleStackHung().
+static void restartStack() {
+  Serial.printf("[%lu] BLE: restarting, free heap %u\n", millis(), ESP.getFreeHeap());
+  for (auto &session : sessions) closeSession(session);
+  stackRestartAt = millis();
+  stackRestarting = true;
+  //The clients are deleted after the host has stopped: an unfinished connection still refers to its client.
+  //deinit(true) is not used, it changes the list of clients while walking through it.
+  NimBLEDevice::deinit(false);
+  bool stopped = !NimBLEDevice::getInitialized();
+  for (auto &session : sessions) stopped = stopped && !session.client->isConnected();
+  while (!stopped) vTaskDelay(pdMS_TO_TICKS(1000)); //nothing more can be done here, loop() restarts the board
+  for (auto &session : sessions) {
+    NimBLEDevice::deleteClient(session.client);
+    session.client = nullptr;
+    session.device = -1;
+  }
+  for (auto &device : devices) {
+    if (device.used) NimBLEDevice::removeIgnored(NimBLEAddress(device.address, device.addressType));
+  }
+  startStack();
+  stackRestarting = false;
+  Serial.printf("[%lu] BLE: restarted, free heap %u\n", millis(), ESP.getFreeHeap());
+}
+
 /********* Task **************/
 
 static void bleTask(void *) {
+#ifdef BLE_RESTART_TEST
+  for (int i = 0; i < 20; i++) {
+    restartStack();
+    scanFor(1);
+  }
+#endif
   bool scanDue = true, pollDue = false;
   bool scanTried = false; //one search per poll cycle when no device is known
   uint32_t scannedAt = 0, polledAt = millis();
@@ -633,8 +796,16 @@ static void bleTask(void *) {
     if (pollDue) {
       pollDue = false;
       polledAt = millis();
-      scanDue = runPoll();
+      bool restartDue = false;
+      scanDue = runPoll(restartDue);
       scanTried = false;
+      if (restartDue && !pauseRequested) {
+        addNotice(EVT_RECOVER, "", "bluetooth restart");
+        restartStack();
+        stackRestarted = true;
+        stackRestartedAt = millis();
+        pollDue = true; //shows at once whether it helped
+      }
     }
     vTaskDelay(pdMS_TO_TICKS(50));
   }
@@ -642,14 +813,11 @@ static void bleTask(void *) {
 
 void bleCollectorBegin() {
   lock = xSemaphoreCreateMutex();
-  NimBLEDevice::init("");
-  NimBLEDevice::setPower(ESP_PWR_LVL_P9);
   for (auto &session : sessions) {
     session.device = -1;
     session.received = xMessageBufferCreate(1536);
-    session.client = NimBLEDevice::createClient();
-    session.client->setConnectTimeout(BLE_CONNECT_TIMEOUT);
   }
+  startStack();
   bool ok = xTaskCreatePinnedToCore(bleTask, "ble", BLE_TASK_STACK, NULL, 1, NULL, 1) == pdPASS;
   Serial.printf("[%lu] BLE: task %s, free heap %u\n", millis(), ok ? "started" : "not created", ESP.getFreeHeap());
 }
@@ -695,6 +863,14 @@ void blePause(bool paused) {
   pauseRequested = paused;
   uint32_t startedAt = millis();
   while (paused && !pauseReached && millis() - startedAt < 8000) delay(20);
+}
+
+bool bleStackHung() {
+  return stackRestarting && millis() - stackRestartAt >= BLE_HANG_TIMEOUT;
+}
+
+bool bleBoardRestartWanted() {
+  return boardRestartWanted;
 }
 
 uint32_t blePollCount() {

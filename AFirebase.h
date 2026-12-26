@@ -110,6 +110,9 @@ bool fbStoreSensorData(void){
   json.set("time", timePath);
   json.set("devices", devices);
   json.set("online", online);
+  json.set("freeHeap", (int)ESP.getFreeHeap());
+  json.set("minFreeHeap", (int)ESP.getMinFreeHeap());
+  json.set("maxAllocHeap", (int)ESP.getMaxAllocHeap());
   return fbPutJson("Store last state", "/sensors/" + deviceId + "/last", json);
 }
 
@@ -182,6 +185,7 @@ bool fbStoreScan(void) {
     if (results[i].name[0]) item.set("name", String(results[i].name));
     item.set("rssi", (int)results[i].rssi);
     item.set("ffe0", results[i].service);
+    item.set("conn", results[i].connectable);
     found.set(results[i].id, item);
   }
   if (count) json.set("found", found);
