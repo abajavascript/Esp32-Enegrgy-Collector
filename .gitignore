@@ -1,4 +1,5 @@
 secret.h
+AVersion.h
 *.bin
 *.bat
 build

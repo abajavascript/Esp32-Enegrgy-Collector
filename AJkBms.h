@@ -12,6 +12,7 @@
 #define JK_FRAME_SETTINGS 0x01
 #define JK_FRAME_CELL_INFO 0x02
 #define JK_FRAME_DEVICE_INFO 0x03
+#define JK_ACK_REGISTER 0xC8
 
 //JK02_24S offsets are unverified against a real device
 enum AJkLayout : uint8_t { JK_LAYOUT_UNKNOWN = 0, JK02_32S, JK02_24S };
@@ -23,16 +24,23 @@ struct AJkDeviceInfo {
   AJkLayout layout;
 };
 
-//Collects notification chunks into checked 300 byte frames
+//Collects notification chunks into checked 300 byte frames.
+//Also ignores AT\r\n keepalives (hw 19), resyncs on 55 AA EB 90 anywhere in a chunk,
+//and detects 20 byte AA 55 90 EB C8 command acknowledgements.
 struct AJkFramer {
   uint8_t data[JK_FRAME_LENGTH];
   uint16_t length;
-  void reset() { length = 0; }
+  uint8_t ackData[JK_COMMAND_LENGTH];
+  uint8_t ackLength;
+  bool ackSeen;
+  uint8_t damaged; //frames with a wrong checksum since reset()
+  void reset() { length = 0; ackLength = 0; ackSeen = false; damaged = 0; }
   //Consumes one byte. Returns true when data holds a complete frame with a valid checksum;
   //it stays valid until the next call.
   bool push(uint8_t byte);
   //Call before the bytes of every chunk: a chunk that starts a frame ends an incomplete one
   void beginChunk(const uint8_t *bytes, size_t size);
+  bool consumeAck() { bool seen = ackSeen; ackSeen = false; return seen; }
 };
 
 //Read requests only: any other command, or a non-zero value, can change a BMS setting.

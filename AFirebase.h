@@ -8,6 +8,14 @@
 #include "ADeviceConfig.h"
 #include "ABleCollector.h"
 
+//Written by scripts/build.ps1: build time and commit
+#if __has_include("AVersion.h")
+#include "AVersion.h"
+#endif
+#ifndef FIRMWARE_VERSION
+#define FIRMWARE_VERSION __DATE__ " " __TIME__
+#endif
+
 //Firebase related
 #include <FirebaseESP32.h>
 #include <addons/TokenHelper.h>
@@ -206,6 +214,7 @@ bool fbStoreDiagnostics(bool live, String &reason) {
 
   ADiagnosticsApp app;
   app.deviceType = "Esp32-Energy-Collector";
+  app.firmwareVersion = FIRMWARE_VERSION;
 
   FirebaseJson diagnostics;
   diagnosticsCollect(diagnostics, app);

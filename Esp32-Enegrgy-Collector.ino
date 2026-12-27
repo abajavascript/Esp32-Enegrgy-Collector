@@ -1,6 +1,7 @@
 #include "ADeviceConfig.h"
 #include "AWiFi.h"
 #include "ABasicOTA.h"
+#include "ADirectOTA.h"
 #include "ANTPTime.h"
 #include "AFirebase.h"
 #include "ABleCollector.h"
@@ -30,6 +31,7 @@ bool pendingDiagnostics = false; //the diagnostics of this refresh were not stor
 void setup() {
   // put your setup code here, to run once:
   Serial.begin(115200);
+  Serial.printf("Firmware %s\n", FIRMWARE_VERSION);
 
 #ifdef ENERGY_SELF_TEST
   energySelfTest([](const char *line) { Serial.println(line); });
@@ -225,6 +227,7 @@ void loop() {
 
   //Handle OTA requests if needed
   handleBasicOTA();
+  handleDirectOTA();
 
   //Handle Firebase start and authentication
   handleFirebase();

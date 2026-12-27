@@ -10,6 +10,8 @@
 #define BLE_READ_TIMEOUT 20000        //ms for one device in a poll cycle
 #define BLE_ATORCH_WAIT 3000          //ms to wait for an unprompted Atorch frame
 #define BLE_JK_WAIT 5000              //ms to wait for an answer of the BMS, also the repeat interval
+#define BLE_JK_ACK_WAIT 1000          //ms to wait until the BMS confirms a command
+#define BLE_JK_SETTLE 100             //ms after that, an earlier command can still be dropped
 #define BLE_LOST_AFTER 3              //failed reads in a row
 #define BLE_QUEUE_SIZE 24             //readings kept while Firebase is not available
 #define BLE_NOTICE_SIZE 16
@@ -53,6 +55,7 @@ struct ASession {
   bool open;
   bool fresh;       //reading holds a value not taken yet
   bool infoSeen;
+  bool ackSeen;
   bool foreignLogged;
   uint8_t attempt;  //reconnect attempts in live mode
   uint32_t retryAt;
@@ -60,6 +63,7 @@ struct ASession {
   uint32_t frameAt;
   uint16_t rxChunks;
   uint16_t rxBytes;
+  uint8_t rxSettings, rxCells, rxInfo, rxAcks; //valid frames of this connection
   uint8_t rxHead[16];
   AJkFramer jk;
   AAtorchFramer atorch;
@@ -352,8 +356,9 @@ static bool openSession(ASession &session, int deviceIndex) {
   closeSession(session);
   device.connectFailed = false;
   session.device = deviceIndex;
-  session.fresh = session.infoSeen = session.foreignLogged = false;
+  session.fresh = session.infoSeen = session.ackSeen = session.foreignLogged = false;
   session.rxChunks = session.rxBytes = 0;
+  session.rxSettings = session.rxCells = session.rxInfo = session.rxAcks = 0;
   session.jk.reset();
   session.atorch.reset();
   session.reading.rssi = 0;
@@ -412,9 +417,11 @@ static void handleJkFrame(ASession &session) {
   setType(device, ENERGY_JK);
   switch (frame[4]) {
     case JK_FRAME_SETTINGS:
+      session.rxSettings++;
       device.cellCount = jkDecodeCellCount(frame);
       break;
     case JK_FRAME_DEVICE_INFO: {
+      session.rxInfo++;
       AJkDeviceInfo info;
       jkDecodeDeviceInfo(frame, info);
       session.infoSeen = true;
@@ -429,6 +436,7 @@ static void handleJkFrame(ASession &session) {
       break;
     }
     case JK_FRAME_CELL_INFO:
+      session.rxCells++;
       jkDecodeCellInfo(frame, device.layout, device.cellCount, session.reading.jk);
       takeReading(session, ENERGY_JK);
       break;
@@ -467,6 +475,10 @@ static void pumpSession(ASession &session) {
     session.jk.beginChunk(chunk, length);
     for (size_t i = 0; i < length; i++) {
       if (session.jk.push(chunk[i])) handleJkFrame(session);
+      if (session.jk.consumeAck()) {
+        session.ackSeen = true;
+        session.rxAcks++;
+      }
     }
   }
 }
@@ -480,6 +492,16 @@ static bool waitFor(ASession &session, const bool &flag, uint32_t ms) {
     if (millis() - startedAt >= ms || pauseRequested || !sessionConnected(session)) return false;
     vTaskDelay(pdMS_TO_TICKS(20));
   }
+}
+
+//Sends a command and waits until the BMS is ready for the next one: it drops a command that arrives
+//while the previous one is still being processed. A BMS that confirms nothing only costs the waiting time.
+static void requestJk(ASession &session, uint8_t command) {
+  static const bool never = false;
+  session.ackSeen = false;
+  sendJkCommand(session, command);
+  waitFor(session, session.ackSeen, BLE_JK_ACK_WAIT);
+  waitFor(session, never, BLE_JK_SETTLE);
 }
 
 static void publishReading(ASession &session) {
@@ -501,10 +523,11 @@ static void startReading(ASession &session) {
       return;
     }
   }
-  sendJkCommand(session, JK_CMD_DEVICE_INFO);
-  waitFor(session, session.infoSeen, BLE_JK_WAIT);
+  //0x97 has to come first: a BMS asked in the other order may never start to stream cell info
+  requestJk(session, JK_CMD_DEVICE_INFO);
+  if (!session.infoSeen) waitFor(session, session.infoSeen, BLE_JK_WAIT);
   if (device.info.type == ENERGY_JK) {
-    sendJkCommand(session, JK_CMD_CELL_INFO);
+    requestJk(session, JK_CMD_CELL_INFO);
   } else if (sessionConnected(session) && !pauseRequested) {
     device.unknown = true;
     Serial.printf("[%lu] BLE: %s is neither JK nor Atorch (rx %u chunks, %u bytes", millis(), device.info.id, session.rxChunks, session.rxBytes);
@@ -532,7 +555,8 @@ static bool readDevice(int index) {
   }
   bool ok = session.fresh;
   if (ok) publishReading(session);
-  else if (!pauseRequested) setFailure(devices[index], "%s rx=%u %ums", sessionConnected(session) ? "no data" : "link lost", session.rxBytes, (unsigned)(millis() - startedAt));
+  else if (!pauseRequested) setFailure(devices[index], "%s rx=%u s%uc%ui%ux%ua%u %ums", sessionConnected(session) ? "no data" : "link lost", session.rxBytes,
+                                       session.rxSettings, session.rxCells, session.rxInfo, session.jk.damaged, session.rxAcks, (unsigned)(millis() - startedAt));
   closeSession(session);
   return ok;
 }

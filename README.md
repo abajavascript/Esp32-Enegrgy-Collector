@@ -60,6 +60,7 @@ The note of a `lost` event tells how the last attempt ended. `rc` is a NimBLE er
 | `service`, `characteristic`, `subscribe` | connected, but `0xFFE1` could not be used |
 | `no data`, `live no data` | connected, but no valid frame arrived; `rx` is the number of bytes received |
 | `link lost` | the link broke while waiting for data |
+| `s1c0i1x0a2` | JK frames received: settings, cell info, device info, damaged, confirmations of commands |
 | `not visible` | the device was not seen by the search, no connection was tried |
 
 ### Reading of a JK BMS
@@ -140,6 +141,7 @@ If your device is not found, look for its MAC in `/sensors/{esp}/scan` and put i
 | `AFirebase.h` | everything written to and read from Firebase |
 | `ADeviceConfig.*` | configuration in EEPROM (NVS) |
 | `AEventLog.*` | journal of events |
+| `ADirectOTA.h` | update over Wi-Fi where the computer connects to the board, port 3233 |
 | `AWiFi.*`, `ABasicOTA.h`, `ANTPTime.*`, `ADiagnostics.*`, `AParseJSON.*` | same purpose as in Esp32-Smart-Light |
 
 Passwords are in `secret.h`, which is not stored in git. Without it the defaults from the headers are used.

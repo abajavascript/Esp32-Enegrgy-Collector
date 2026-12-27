@@ -3,6 +3,8 @@
 #include <string.h>
 
 static const uint8_t JK_HEADER[4] = {0x55, 0xAA, 0xEB, 0x90};
+static const uint8_t JK_CMD_HEADER[4] = {0xAA, 0x55, 0x90, 0xEB};
+static const uint8_t JK_AT[4] = {0x41, 0x54, 0x0D, 0x0A}; //AT\r\n sent periodically by hw 19
 
 static uint8_t checksum(const uint8_t *bytes, size_t length) {
   uint8_t sum = 0;
@@ -36,14 +38,44 @@ void AJkFramer::beginChunk(const uint8_t *bytes, size_t size) {
 }
 
 bool AJkFramer::push(uint8_t byte) {
+  //Track 20 byte command acknowledgements (AA 55 90 EB C8 ...)
+  if (ackLength >= JK_COMMAND_LENGTH) ackLength = 0;
+  if (ackLength < sizeof(JK_CMD_HEADER) && byte != JK_CMD_HEADER[ackLength]) {
+    ackLength = 0;
+    if (byte == JK_CMD_HEADER[0]) ackData[ackLength++] = byte;
+  } else {
+    ackData[ackLength++] = byte;
+    if (ackLength == JK_COMMAND_LENGTH) {
+      if (ackData[4] == JK_ACK_REGISTER && checksum(ackData, JK_COMMAND_LENGTH - 1) == ackData[JK_COMMAND_LENGTH - 1]) {
+        ackSeen = true;
+      }
+      ackLength = 0;
+    }
+  }
+
   if (length >= JK_FRAME_LENGTH) length = 0;
   if (length < sizeof(JK_HEADER) && byte != JK_HEADER[length]) {
     length = 0;
     if (byte != JK_HEADER[0]) return false;
   }
   data[length++] = byte;
+  if (length > sizeof(JK_HEADER)) {
+    //Ignore AT\r\n keepalives that hw 19 can interleave between frame chunks
+    if (!memcmp(data + length - sizeof(JK_AT), JK_AT, sizeof(JK_AT))) {
+      length -= sizeof(JK_AT);
+      return false;
+    }
+    //Start a new frame wherever 55 AA EB 90 appears inside a notification
+    if (!memcmp(data + length - sizeof(JK_HEADER), JK_HEADER, sizeof(JK_HEADER))) {
+      memcpy(data, JK_HEADER, sizeof(JK_HEADER));
+      length = sizeof(JK_HEADER);
+      return false;
+    }
+  }
   if (length < JK_FRAME_LENGTH) return false;
-  return checksum(data, JK_FRAME_LENGTH - 1) == data[JK_FRAME_LENGTH - 1];
+  if (checksum(data, JK_FRAME_LENGTH - 1) == data[JK_FRAME_LENGTH - 1]) return true;
+  damaged++;
+  return false;
 }
 
 bool jkBuildCommand(uint8_t command, uint8_t out[JK_COMMAND_LENGTH]) {

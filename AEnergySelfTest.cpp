@@ -104,6 +104,31 @@ bool energySelfTest(void (*print)(const char *line)) {
   check("JK damaged frame", feedJk(jk, bytes, length, 128), 0);
   bytes[150] ^= 1;
   check("JK frame with 20 extra bytes", feedJk(jk, bytes, JK_FRAME_LENGTH + 20, 128), 1);
+
+  //v19 framing: AT\r\n interleaved between two 150-byte chunks
+  static const uint8_t AT_KEEPALIVE[4] = {0x41, 0x54, 0x0D, 0x0A};
+  static const uint8_t JK_ACK_OK[JK_COMMAND_LENGTH] = {
+    0xAA, 0x55, 0x90, 0xEB, 0xC8, 0x01, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x44
+  };
+  jk.reset();
+  int v19Frames = feedJk(jk, bytes, 150, 150);
+  v19Frames += feedJk(jk, AT_KEEPALIVE, sizeof(AT_KEEPALIVE), 4);
+  v19Frames += feedJk(jk, bytes + 150, 150, 150);
+  check("JK v19 frame with AT\\r\\n between chunks", v19Frames, 1);
+
+  //v19 framing: AT\r\n + 55 AA EB 90 packed in the same notification after an incomplete frame
+  static uint8_t packed[4 + JK_FRAME_LENGTH];
+  memcpy(packed, AT_KEEPALIVE, 4);
+  memcpy(packed + 4, bytes, JK_FRAME_LENGTH);
+  jk.reset();
+  feedJk(jk, bytes, 128, 128);
+  check("JK v19 AT\\r\\n + header packed in chunk", feedJk(jk, packed, sizeof(packed), 154), 1);
+
+  //v19 framing: 20-byte command ACK detection
+  jk.reset();
+  feedJk(jk, JK_ACK_OK, sizeof(JK_ACK_OK), 20);
+  check("JK v19 command ACK detected", jk.consumeAck() ? 1 : 0, 1);
+
   check("JK cell info frame", feedJk(jk, bytes, length, 128), 1);
   reading.type = ENERGY_JK;
   jkDecodeCellInfo(jk.data, info.layout, 0, reading.jk);
