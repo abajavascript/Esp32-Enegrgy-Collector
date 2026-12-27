@@ -39,6 +39,7 @@ Other Atorch meters (for example DC) have another field layout. Their frames are
 | `/sensors/{esp}/scan` | last search: all devices in range with `name`, `rssi`, `ffe0`, `conn` (accepts connections) |
 | `/sensors/{esp}/events/...` | journal: `boot`, `config`, `scan`, `found`, `lost`, `restored`, `live`, `recover` |
 | `/sensors/{esp}/devices/{ble}/info` | `type`, `name`, `mac`, `model`, `hw`, `sw` |
+| `/sensors/{esp}/devices/{ble}/settings` | JK BMS settings from frame `0x01` (OVP/UVP, currents, temperatures, switches, controls, `time`) |
 | `/sensors/{esp}/devices/{ble}/last` | last reading with `time` and `rssi` |
 | `/energy/{esp}/{ble}/yyyy/mm/dd/hh/nn/ss` | history, one JSON for one reading |
 

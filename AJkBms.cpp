@@ -109,6 +109,52 @@ uint8_t jkDecodeCellCount(const uint8_t *frame) {
   return count <= JK_MAX_CELLS ? (uint8_t)count : 0;
 }
 
+void jkDecodeSettings(const uint8_t *frame, AJkSettings &out) {
+  memset(&out, 0, sizeof(out));
+  out.smartSleepVoltage = u32(frame, 6);
+  out.cellUvp = u32(frame, 10);
+  out.cellUvpr = u32(frame, 14);
+  out.cellOvp = u32(frame, 18);
+  out.cellOvpr = u32(frame, 22);
+  out.balanceTrigger = u32(frame, 26);
+  out.soc100Voltage = u32(frame, 30);
+  out.soc0Voltage = u32(frame, 34);
+  out.rcv = u32(frame, 38);
+  out.rfv = u32(frame, 42);
+  out.powerOffVoltage = u32(frame, 46);
+  out.maxChargeCurrent = u32(frame, 50);
+  out.chargeOcpDelay = u32(frame, 54);
+  out.chargeOcpRecovery = u32(frame, 58);
+  out.maxDischargeCurrent = u32(frame, 62);
+  out.dischargeOcpDelay = u32(frame, 66);
+  out.dischargeOcpRecovery = u32(frame, 70);
+  out.scpRecovery = u32(frame, 74);
+  out.maxBalanceCurrent = u32(frame, 78);
+  out.chargeOtp = (int32_t)u32(frame, 82);
+  out.chargeOtpRecovery = (int32_t)u32(frame, 86);
+  out.dischargeOtp = (int32_t)u32(frame, 90);
+  out.dischargeOtpRecovery = (int32_t)u32(frame, 94);
+  out.chargeUtp = (int32_t)u32(frame, 98);
+  out.chargeUtpRecovery = (int32_t)u32(frame, 102);
+  out.mosOtp = (int32_t)u32(frame, 106);
+  out.mosOtpRecovery = (int32_t)u32(frame, 110);
+  out.cellCount = jkDecodeCellCount(frame);
+  out.chargeSwitch = frame[118] ? 1 : 0;
+  out.dischargeSwitch = frame[122] ? 1 : 0;
+  out.balancerSwitch = frame[126] ? 1 : 0;
+  out.nominalCapacity = u32(frame, 130);
+  out.scpDelay = u32(frame, 134);
+  out.startBalanceVoltage = u32(frame, 138);
+  out.deviceAddress = u32(frame, 270);
+  out.prechargeTime = u32(frame, 274);
+  out.controls = u16(frame, 282);
+  out.heatingStartTemp = (int8_t)frame[284];
+  out.heatingStopTemp = (int8_t)frame[285];
+  out.smartSleepHours = frame[286];
+  out.dischargeUtp = (int8_t)frame[296];
+  out.dischargeUtpRecovery = (int8_t)frame[297];
+}
+
 void jkDecodeCellInfo(const uint8_t *frame, AJkLayout layout, uint8_t cellCount, AJkReading &out) {
   bool small = layout == JK02_24S;
   int cell = small ? 0 : 16;

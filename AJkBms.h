@@ -47,9 +47,10 @@ struct AJkFramer {
 //Returns false for them.
 bool jkBuildCommand(uint8_t command, uint8_t out[JK_COMMAND_LENGTH]);
 
-//All three expect a checked frame of the matching type
+//All expect a checked frame of the matching type
 void jkDecodeDeviceInfo(const uint8_t *frame, AJkDeviceInfo &out);
 uint8_t jkDecodeCellCount(const uint8_t *frame); //from the settings frame, 0 when not plausible
+void jkDecodeSettings(const uint8_t *frame, AJkSettings &out);
 //cellCount 0 takes the count from the mask of enabled cells
 void jkDecodeCellInfo(const uint8_t *frame, AJkLayout layout, uint8_t cellCount, AJkReading &out);
 

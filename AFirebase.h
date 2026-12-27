@@ -178,6 +178,29 @@ bool fbStoreDeviceInfo(void) {
   return true;
 }
 
+//JK BMS settings (frame 0x01). Uploaded on first read and whenever a setting changes.
+bool fbStoreDeviceSettings(void) {
+  static ABleDeviceSettings settings;
+  static char text[1024];
+  if (!blePeekSettings(settings)) return true;
+  if (!fbReady()) return false;
+  String timePath = getTimeAsPath();
+  if (!timePath.length()) return false;
+
+  size_t length = jkSettingsToJson(settings.jk, text, sizeof(text) - 48);
+  if (!length) {
+    Serial.printf("Settings of %s do not fit\n", settings.id);
+    bleSettingsStored(settings);
+    return true;
+  }
+  snprintf(text + length, sizeof(text) - length, ",\"time\":\"%s\"}", timePath.c_str());
+  FirebaseJson json;
+  json.setJsonData(text);
+  if (!fbPutJson("Store device settings", "/sensors/" + deviceId + "/devices/" + settings.id + "/settings", json)) return false;
+  bleSettingsStored(settings);
+  return true;
+}
+
 bool fbStoreScan(void) {
   if (!fbReady()) return false;
   String timePath = getTimeAsPath();

@@ -87,6 +87,16 @@ bool energySelfTest(void (*print)(const char *line)) {
   check("JK settings frame", feedJk(jk, bytes, length, 128), 1);
   uint8_t cells = jkDecodeCellCount(jk.data);
   check("JK cell count", cells, 4);
+  AJkSettings jkSettings;
+  jkDecodeSettings(jk.data, jkSettings);
+  check("JK settings cellCount", jkSettings.cellCount, 4);
+  check("JK settings cellUvp, mV", jkSettings.cellUvp, 2800);
+  check("JK settings cellOvp, mV", jkSettings.cellOvp, 3500);
+  check("JK settings maxChargeCurrent, mA", jkSettings.maxChargeCurrent, 60000);
+  check("JK settings maxDischargeCurrent, mA", jkSettings.maxDischargeCurrent, 200000);
+  check("JK settings nominalCapacity, mAh", jkSettings.nominalCapacity, 125000);
+  check("JK settings JSON fits", jkSettingsToJson(jkSettings, json, sizeof(json)) > 0, 1);
+  report(json);
 
   length = fromHex(SAMPLE_JK_DEVICE_INFO, bytes, JK_FRAME_LENGTH);
   check("JK device info frame", feedJk(jk, bytes, length, 20), 1);

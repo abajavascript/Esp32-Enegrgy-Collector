@@ -37,6 +37,51 @@ struct AJkReading {
   uint8_t dischargeMosfet;
 };
 
+struct AJkSettings {
+  uint32_t smartSleepVoltage;    //mV
+  uint32_t cellUvp;              //mV
+  uint32_t cellUvpr;             //mV
+  uint32_t cellOvp;              //mV
+  uint32_t cellOvpr;             //mV
+  uint32_t balanceTrigger;       //mV
+  uint32_t soc100Voltage;        //mV
+  uint32_t soc0Voltage;          //mV
+  uint32_t rcv;                  //mV, cell request charge voltage
+  uint32_t rfv;                  //mV, cell request float voltage
+  uint32_t powerOffVoltage;      //mV
+  uint32_t maxChargeCurrent;     //mA
+  uint32_t chargeOcpDelay;       //s
+  uint32_t chargeOcpRecovery;    //s
+  uint32_t maxDischargeCurrent;  //mA
+  uint32_t dischargeOcpDelay;    //s
+  uint32_t dischargeOcpRecovery; //s
+  uint32_t scpRecovery;          //s
+  uint32_t maxBalanceCurrent;    //mA
+  int32_t chargeOtp;             //0.1 C
+  int32_t chargeOtpRecovery;     //0.1 C
+  int32_t dischargeOtp;          //0.1 C
+  int32_t dischargeOtpRecovery;  //0.1 C
+  int32_t chargeUtp;             //0.1 C
+  int32_t chargeUtpRecovery;     //0.1 C
+  int32_t mosOtp;                //0.1 C
+  int32_t mosOtpRecovery;        //0.1 C
+  uint32_t nominalCapacity;      //mAh
+  uint32_t scpDelay;             //us
+  uint32_t startBalanceVoltage;  //mV
+  uint32_t deviceAddress;
+  uint32_t prechargeTime;        //s
+  uint16_t controls;             //controls bitmask
+  int8_t heatingStartTemp;       //C
+  int8_t heatingStopTemp;        //C
+  int8_t dischargeUtp;           //C
+  int8_t dischargeUtpRecovery;   //C
+  uint8_t smartSleepHours;       //h
+  uint8_t cellCount;
+  uint8_t chargeSwitch;          //0/1
+  uint8_t dischargeSwitch;       //0/1
+  uint8_t balancerSwitch;        //0/1
+};
+
 struct AAtorchReading {
   uint32_t voltage;   //0.1 V
   uint32_t current;   //mA
@@ -64,5 +109,9 @@ struct AEnergyReading {
 //Writes the reading as a JSON object without closing brace, so the caller can add fields.
 //Returns the length, 0 when the buffer is too small.
 size_t energyReadingToJson(const AEnergyReading &reading, char *out, size_t size);
+
+//Writes JK BMS settings as a JSON object without closing brace, so the caller can add fields.
+//Returns the length, 0 when the buffer is too small.
+size_t jkSettingsToJson(const AJkSettings &settings, char *out, size_t size);
 
 #endif

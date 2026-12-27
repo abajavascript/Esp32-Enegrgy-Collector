@@ -97,3 +97,51 @@ size_t energyReadingToJson(const AEnergyReading &reading, char *out, size_t size
   else if (reading.type == ENERGY_ATORCH) putAtorch(json, reading.atorch);
   return json.failed || json.length < 2 ? 0 : json.length;
 }
+
+size_t jkSettingsToJson(const AJkSettings &s, char *out, size_t size) {
+  JsonText json = {out, size, 0, false};
+  put(json, "{");
+  putField(json, "cellCount", s.cellCount);
+  putField(json, "capacity", s.nominalCapacity, 3);
+  putField(json, "cellOvp", s.cellOvp, 3);
+  putField(json, "cellOvpr", s.cellOvpr, 3);
+  putField(json, "cellUvp", s.cellUvp, 3);
+  putField(json, "cellUvpr", s.cellUvpr, 3);
+  putField(json, "powerOff", s.powerOffVoltage, 3);
+  putField(json, "balTrig", s.balanceTrigger, 3);
+  putField(json, "balStart", s.startBalanceVoltage, 3);
+  putField(json, "soc100", s.soc100Voltage, 3);
+  putField(json, "soc0", s.soc0Voltage, 3);
+  putField(json, "rcv", s.rcv, 3);
+  putField(json, "rfv", s.rfv, 3);
+  putField(json, "smartSleepV", s.smartSleepVoltage, 3);
+  putField(json, "maxChgI", s.maxChargeCurrent, 3);
+  putField(json, "chgOcpDelay", s.chargeOcpDelay);
+  putField(json, "chgOcpRec", s.chargeOcpRecovery);
+  putField(json, "maxDsgI", s.maxDischargeCurrent, 3);
+  putField(json, "dsgOcpDelay", s.dischargeOcpDelay);
+  putField(json, "dsgOcpRec", s.dischargeOcpRecovery);
+  putField(json, "scpDelayUs", s.scpDelay);
+  putField(json, "scpRec", s.scpRecovery);
+  putField(json, "maxBalI", s.maxBalanceCurrent, 3);
+  putField(json, "chgOtp", s.chargeOtp, 1);
+  putField(json, "chgOtpRec", s.chargeOtpRecovery, 1);
+  putField(json, "dsgOtp", s.dischargeOtp, 1);
+  putField(json, "dsgOtpRec", s.dischargeOtpRecovery, 1);
+  putField(json, "chgUtp", s.chargeUtp, 1);
+  putField(json, "chgUtpRec", s.chargeUtpRecovery, 1);
+  putField(json, "dsgUtp", s.dischargeUtp);
+  putField(json, "dsgUtpRec", s.dischargeUtpRecovery);
+  putField(json, "mosOtp", s.mosOtp, 1);
+  putField(json, "mosOtpRec", s.mosOtpRecovery, 1);
+  putField(json, "chgSw", s.chargeSwitch);
+  putField(json, "dsgSw", s.dischargeSwitch);
+  putField(json, "balSw", s.balancerSwitch);
+  putField(json, "ctrl", s.controls);
+  putField(json, "heatStart", s.heatingStartTemp);
+  putField(json, "heatStop", s.heatingStopTemp);
+  putField(json, "smartSleepH", s.smartSleepHours);
+  putField(json, "precharge", s.prechargeTime);
+  putField(json, "addr", s.deviceAddress);
+  return json.failed || json.length < 2 ? 0 : json.length;
+}

@@ -179,6 +179,7 @@ void handleUploads() {
     return;
   }
   if (!uploadResult(fbStoreDeviceInfo())) return;
+  if (!uploadResult(fbStoreDeviceSettings())) return;
   uploadResult(fbStoreReading());
 }
 

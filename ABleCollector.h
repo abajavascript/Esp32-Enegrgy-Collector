@@ -22,6 +22,11 @@ struct ABleDeviceInfo {
   AEnergyType type;
 };
 
+struct ABleDeviceSettings {
+  char id[18];  //Bluetooth MAC with dashes
+  AJkSettings jk;
+};
+
 struct ABleScanResult {
   char id[18];
   char name[32];
@@ -66,6 +71,10 @@ bool bleTakeNotice(ABleNotice &out);
 //Device descriptions that are not in Firebase yet
 bool blePeekInfo(ABleDeviceInfo &out);
 void bleInfoStored(const ABleDeviceInfo &info);
+
+//JK BMS settings that are not in Firebase yet (uploaded on first read and when changed)
+bool blePeekSettings(ABleDeviceSettings &out);
+void bleSettingsStored(const ABleDeviceSettings &settings);
 
 //Oldest reading not in Firebase yet. newest: no later reading of the same device is waiting.
 bool blePeekReading(AEnergyReading &out, uint32_t &seq, bool &newest);

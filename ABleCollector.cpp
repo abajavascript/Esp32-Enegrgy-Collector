@@ -34,6 +34,8 @@ struct ABleDevice {
   bool online;
   bool lost;
   bool infoPending;
+  bool settingsValid;
+  bool settingsPending;
   uint8_t addressType;
   uint8_t misses;
   uint8_t cellCount;
@@ -45,6 +47,7 @@ struct ABleDevice {
   AJkLayout layout;
   uint64_t address;
   ABleDeviceInfo info;
+  AJkSettings settings;
 };
 
 struct ASession {
@@ -416,10 +419,19 @@ static void handleJkFrame(ASession &session) {
   const uint8_t *frame = session.jk.data;
   setType(device, ENERGY_JK);
   switch (frame[4]) {
-    case JK_FRAME_SETTINGS:
+    case JK_FRAME_SETTINGS: {
       session.rxSettings++;
-      device.cellCount = jkDecodeCellCount(frame);
+      AJkSettings settings;
+      jkDecodeSettings(frame, settings);
+      device.cellCount = settings.cellCount;
+      Guard guard;
+      if (!device.settingsValid || memcmp(&device.settings, &settings, sizeof(settings))) {
+        device.settings = settings;
+        device.settingsValid = true;
+        device.settingsPending = true;
+      }
       break;
+    }
     case JK_FRAME_DEVICE_INFO: {
       session.rxInfo++;
       AJkDeviceInfo info;
@@ -946,6 +958,27 @@ void bleInfoStored(const ABleDeviceInfo &info) {
   for (auto &device : devices) {
     //Changed while it was being stored: leave it pending
     if (device.used && !memcmp(&device.info, &info, sizeof(info))) device.infoPending = false;
+  }
+}
+
+bool blePeekSettings(ABleDeviceSettings &out) {
+  Guard guard;
+  for (auto &device : devices) {
+    if (!device.used || !device.settingsPending) continue;
+    strlcpy(out.id, device.info.id, sizeof(out.id));
+    out.jk = device.settings;
+    return true;
+  }
+  return false;
+}
+
+void bleSettingsStored(const ABleDeviceSettings &settings) {
+  Guard guard;
+  for (auto &device : devices) {
+    if (device.used && !strcmp(device.info.id, settings.id) &&
+        !memcmp(&device.settings, &settings.jk, sizeof(settings.jk))) {
+      device.settingsPending = false;
+    }
   }
 }
 
