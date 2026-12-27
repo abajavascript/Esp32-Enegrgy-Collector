@@ -1,0 +1,42 @@
+ABleCollector.h
+  s_1384a86f289aeb::t_fb0b7b61349622 25-29
+  s_1384a86f289aeb::t_4896880029d802 75-78
+ABleCollector.cpp
+  s_1384a86f289aeb::t_e8d770a4c72f95 422,424-432,434
+  s_1384a86f289aeb::t_3b3ebaf924024c 37-38
+  s_1384a86f289aeb::t_39cf3339e39de7 50
+  s_1384a86f289aeb::t_146cb3670774a9 964-984
+AJkBms.h
+  s_1384a86f289aeb::t_c74a8f4b0c4d93 50,53
+AFirebase.h
+  s_1384a86f289aeb::t_dd13f536957e22 181-203
+AEnergyDevice.cpp
+  s_1384a86f289aeb::t_ea94d2c91d4914 100-147
+AEnergySelfTest.cpp
+  s_1384a86f289aeb::t_c346cff2610879 90-99
+AJkBms.cpp
+  s_1384a86f289aeb::t_09c79bcc993d8d 112-157
+README.md
+  s_1384a86f289aeb::t_fd685a6c24e02f 42
+AEnergyDevice.h
+  s_1384a86f289aeb::t_f598dec6d544c1 113-116
+  s_1384a86f289aeb::t_60c0ff2533752b 40-84
+Esp32-Enegrgy-Collector.ino
+  s_1384a86f289aeb::t_2cab1856a3adcf 182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f89ff84ce2de2084138963d47adf2287b59b3e47",
+  "prompts": {},
+  "sessions": {
+    "s_1384a86f289aeb": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "efd82e85-32ff-4579-8a8e-45e0a84d32f2",
+        "model": "auto-smart"
+      },
+      "human_author": "ABA JavaScript <abajavascript@gmail.com>"
+    }
+  }
+}
