@@ -1,0 +1,51 @@
+README-scripts.md
+  s_1384a86f289aeb::t_6e86e8ed5b705a 107-108
+scripts/build.ps1
+  s_1384a86f289aeb::t_13ac919c26fb6a 5-12
+scripts/direct_ota.py
+  s_1384a86f289aeb::t_f9193cf5e4908e 1-62
+AJkBms.cpp
+  s_1384a86f289aeb::t_86e73778032f24 41-55,62-74
+  s_1384a86f289aeb::t_13ac919c26fb6a 76-78
+  s_1384a86f289aeb::t_63614ab326c265 6-7
+.gitignore
+  s_1384a86f289aeb::t_13ac919c26fb6a 2
+ADirectOTA.h
+  s_1384a86f289aeb::t_1e27dcc934a493 1-160
+AJkBms.h
+  s_1384a86f289aeb::t_13ac919c26fb6a 36-37
+  s_1384a86f289aeb::t_9a0c95f009e469 15,27-29,33-35,43
+ABleCollector.cpp
+  s_1384a86f289aeb::t_13ac919c26fb6a 13-14,66,359,361,420,424,439,478-481,497-504,526-528,530,558-559
+  s_1384a86f289aeb::t_7af3a75d9a6a96 58
+  s_1384a86f289aeb::t_960e0fd02f02cb 505-506
+AFirebase.h
+  s_1384a86f289aeb::t_13ac919c26fb6a 11-18,217
+AEnergySelfTest.cpp
+  s_1384a86f289aeb::t_7b124df28a9116 107-131
+Esp32-Enegrgy-Collector.ino
+  s_1384a86f289aeb::t_13ac919c26fb6a 34
+  s_1384a86f289aeb::t_79b41caeb7ce0c 4
+  s_1384a86f289aeb::t_8e5aa47cfb341a 230
+README.md
+  s_1384a86f289aeb::t_13ac919c26fb6a 63
+  s_1384a86f289aeb::t_0c64bd9fdcb255 144
+scripts/flash-ota.ps1
+  s_1384a86f289aeb::t_64ae9e7c180160 1-2,5,11-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dc1e712e87423c5877bf37050a26fe49716b5004",
+  "prompts": {},
+  "sessions": {
+    "s_1384a86f289aeb": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "efd82e85-32ff-4579-8a8e-45e0a84d32f2",
+        "model": "auto-smart"
+      },
+      "human_author": "ABA JavaScript <abajavascript@gmail.com>"
+    }
+  }
+}
